@@ -1,0 +1,38 @@
+# Minimal environment for macOS (tested on Apple Silicon M2, macOS 26).
+# Create with:
+#   CONDA_SUBDIR=osx-64 conda env create -f env_macos.yaml
+#   conda activate mrl-env-macos
+#   conda config --env --set subdir osx-64
+name: mrl-env-macos
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.7
+  - numpy=1.18
+  - pandas=1.1
+  - scipy=1.5
+  - statsmodels=0.12
+  - h5py=2.10
+  - pyfaidx
+  - pybedtools
+  - bedtools
+  - htslib
+  - cyvcf2
+  - pysam
+  - matplotlib
+  - importlib-metadata
+  - pip
+  - pip:
+    - tensorflow==1.15.5
+    - keras==2.2.4
+    - protobuf==3.20.3
+    - kipoi
+    - kipoiseq
+    # newer versions require Python >= 3.8 (importlib.metadata)
+    - pyranges==0.0.117
+    - pyrle==0.0.39
+    - sorted_nearest==0.0.39
+variables:
+  # TensorFlow 1.15 needs AVX; Rosetta 2 exposes it only with this flag
+  ROSETTA_ADVERTISE_AVX: "1"
