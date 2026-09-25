@@ -190,4 +190,31 @@ gzip -dc SNV.donor.allMutation-nonUSprojects.gz \
 **Results:** the input contained 268,922 variants from 50 donors. 39 donors had at least one variant in an annotated 5'UTR, and the merged table contains 779 transcript-level predictions.
 ## Visualization
 
+The script `plot_results.py` creates a volcano plot and a Manhattan plot from the merged results table:
+
+```bash
+python plot_results.py -i kipoi_results_all.tsv -o ./plots
+```
+
+| Argument | Description |
+|---|---|
+| `-i` | merged results table (see [Merging results](#3-merging-results)) |
+| `-o` | output directory for the plots |
+| `--fdr` | FDR threshold for highlighting significant predictions (default: 0.05) |
+| `--top` | number of top genes labelled in the volcano plot (default: 10) |
+
+Example plots for the ICGC T-cell and NK-cell lymphoma cohort (779 predictions, 20 with FDR < 0.05):
+
+![Volcano plot](images/volcano_plot.png)
+
+![Manhattan plot](images/manhattan_plot.png)
+
+Most variants have a predicted effect close to zero. Because p-values are computed within each sample, a variant with a small fold change can still be highly significant if it stands out among the other variants of the same sample (see the note in [Output files](#output-files)).
+
 ## References
+
+1. Karollus A, Avsec Ž, Gagneur J. Predicting mean ribosome load for 5'UTR of any length using deep learning. *PLoS Computational Biology*. 2021;17(5):e1008982. [PubMed: 33970899](https://pubmed.ncbi.nlm.nih.gov/33970899/)
+2. Sample PJ, Wang B, Reid DW, et al. Human 5' UTR design and variant effect prediction from a massively parallel translation assay. *Nature Biotechnology*. 2019;37(7):803-809.
+3. Avsec Ž, Kreuzhuber R, Israeli J, et al. The Kipoi repository accelerates community exchange and reuse of predictive models for genomics. *Nature Biotechnology*. 2019;37(6):592-600.
+4. Goldman MJ, Craft B, Hastie M, et al. Visualizing and interpreting cancer genomics data via the Xena platform. *Nature Biotechnology*. 2020;38(6):675-678.
+5. The International Cancer Genome Consortium. International network of cancer genome projects. *Nature*. 2010;464:993-998.
