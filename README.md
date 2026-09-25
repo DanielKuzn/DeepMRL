@@ -155,6 +155,39 @@ The merged table (see [Merging results](#3-merging-results)) contains the same c
 
 ## Example: ICGC T-cell and NK-cell lymphoma
 
+This example shows the full analysis of the ICGC cohort *Blood cancer: T-cell and NK-cell lymphoma* (50 donors).
+
+**1. Download the data** from the [UCSC Xena ICGC hub](https://xenabrowser.net/datapages/?cohort=ICGC%20(donor%20centric)): *somatic mutation → all mutations, non-US projects* and *phenotype → donor phenotype*. Only the non-US dataset contains non-coding variants, including those in 5'UTRs.
+
+```bash
+curl -L -o SNV.donor.allMutation-nonUSprojects.gz "https://icgc-xena-hub.s3.us-east-1.amazonaws.com/download/donor%2FSNV.donor.allMutation-nonUSprojects.gz"
+curl -L -o donor.all_projects.phenotype.gz "https://icgc-xena-hub.s3.us-east-1.amazonaws.com/download/donor%2Fdonor.all_projects.phenotype.gz"
+```
+
+To list the available tumour types and the number of donors:
+
+```bash
+gzip -dc donor.all_projects.phenotype.gz | cut -f23 | sed '1d; s/ /_/g' | sort | uniq -c | sort -k1,1n
+```
+
+**2. Select the donors** of the chosen tumour type:
+
+```bash
+gzip -dc donor.all_projects.phenotype.gz | awk -F'\t' '$23 ~ /T-cell and NK-cell lymphoma/ {print $1}' > tcell_donors.txt
+```
+
+**3. Convert the mutations to VCF.** The ICGC table lists each variant once per affected gene, so duplicates are removed. The `chr` prefix is added to match the BED file:
+
+```bash
+printf '##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n' > ICGC_Tcell_lymphoma.vcf
+gzip -dc SNV.donor.allMutation-nonUSprojects.gz \
+  | awk -F'\t' -v OFS='\t' 'NR==FNR {d[$1]=1; next} ($1 in d) {print "chr"$2, $3, "unknown", $5, $6, "30", "PASS", $1}' tcell_donors.txt - \
+  | sort -u | sort -k1,1 -k2,2n >> ICGC_Tcell_lymphoma.vcf
+```
+
+**4. Run the pipeline** as described in [Usage](#usage), with `ICGC_Tcell_lymphoma.vcf` as the input VCF.
+
+**Results:** the input contained 268,922 variants from 50 donors. 39 donors had at least one variant in an annotated 5'UTR, and the merged table contains 779 transcript-level predictions.
 ## Visualization
 
 ## References
