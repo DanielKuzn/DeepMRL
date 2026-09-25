@@ -63,16 +63,95 @@ sed 's/^>/>chr/' Homo_sapiens.GRCh37.dna.primary_assembly.fa > Homo_sapiens.GRCh
 ```
 
 ## Usage
+All roots should be run from the repository root directory with the conda environment activated. 
+### 1. The model requires **one VCF file per sample**, sorted, compressed woth 'bgzip' and indexed with 'tabix'. It also does not accept indels written with '-' (as in ICGC data). he script `split_and_fix_vcf_by_info.py` prepares such files from a single VCF containing all samples, where the sample ID id stored in the 'INFO' column. It:
+ 1. converts indels with `-` to the standard VCF representation by adding the preceding base from the reference genome,
+2. splits the variants into separate files by sample ID,
+3. sorts, compresses (`bgzip`) and indexes (`tabix`) each file.
 
-### 1. Input preparation
+```bash
+python split_and_fix_vcf_by_info.py <input.vcf> <reference.fa> <output_dir>
+```
+
+Example:
+
+```bash
+python split_and_fix_vcf_by_info.py all_samples.vcf Homo_sapiens.GRCh37.dna.primary_assembly.chr.fa ./split_vcf
 
 ### 2. Running the model
 
+`kipoi_utr.py` runs the prediction for a single sample:
+
+| Argument | Description |
+|---|---|
+| `-v` | sorted, bgzipped and tabix-indexed VCF file of one sample |
+| `-b` | BED file with 5'UTR coordinates (`TestFiles/gencodev19_5utr_sorted.bed`) |
+| `-f` | reference genome FASTA (GRCh37, `chr` prefix) |
+| `-m` | transcript-to-gene ID mapping (`TestFiles/hg19_idmap.tsv`) |
+| `-o` | output directory |
+
+To run all samples in a loop:
+
+```bash
+find ./split_vcf -type f -name "*.vcf.gz" | sort | while read file; do
+  python kipoi_utr.py -v "$file" \
+    -b ./TestFiles/gencodev19_5utr_sorted.bed \
+    -f Homo_sapiens.GRCh37.dna.primary_assembly.chr.fa \
+    -m ./TestFiles/hg19_idmap.tsv \
+    -o ./results 2>> kipoi_warnings.log
+    | `--num_chr` | optional flag: use if chromosome names have no `chr` prefix (must be consistent across all input files) |
+done
+```
+
+TensorFlow deprecation warnings are redirected to `kipoi_warnings.log`. Samples without any variant in a 5'UTR produce an empty output file and the message `Dataframe is empty!`.
+
 ### 3. Merging results
+
+To merge the results of all samples into one table with an additional `sampleID` column:
+
+```bash
+awk 'FNR==1 { n=split(FILENAME, a, "/"); split(a[n], b, "_"); s=b[1]; if (!h && NF>0) {print "sampleID\t"$0; h=1}; next } {print s"\t"$0}' results/*_sorted.tsv > kipoi_results_all.tsv
+```
 
 ## Input files
 
+| File | Description |
+|---|---|
+| input VCF | all variants of all samples in one file; the sample ID is stored in the `INFO` column (see below) |
+| reference FASTA | GRCh37 genome with the `chr` prefix in chromosome names (see [Reference genome](#reference-genome)) |
+| `TestFiles/gencodev19_5utr_sorted.bed` | 5'UTR coordinates from GENCODE v19 (GRCh37): chromosome, start, end, transcript ID, score, strand; a 5'UTR made of several exons is split into several lines with the same transcript ID |
+| `TestFiles/hg19_idmap.tsv` | mapping of Ensembl transcript IDs to gene IDs and gene names |
+| `5UTR_Model/model/Framepool_combined_residual.h5` | weights of the trained Framepool model |
+
+Example of the input VCF for `split_and_fix_vcf_by_info.py`:
+
+```
+##fileformat=VCFv4.2
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	1230448	unknown	G	A	30	PASS	DO46416
+chr1	1609723	unknown	C	T	30	PASS	DO46416
+```
+
 ## Output files
+
+`kipoi_utr.py` writes one tab-separated file per sample, `<sample>_sorted.tsv`. Each row corresponds to one **transcript** whose 5'UTR contains at least one variant of the sample. If several variants of the same sample fall into the same 5'UTR, they are inserted into the sequence together and all of them are listed in the `variants` column. Samples without any variant in a 5'UTR produce an empty file.
+
+| Column | Description |
+|---|---|
+| `transcript_id` | Ensembl transcript ID |
+| `variants` | variant(s) inserted into the 5'UTR, as `chr:position:ref>alt` |
+| `mrl_fold_change` | log2 fold change of the predicted MRL (variant vs. reference) |
+| `fc_shift_1`, `fc_shift_2` | log2 fold change of the predicted MRL after shifting the reading frame by 1 or 2 nucleotides; a strong effect may indicate a new in-frame upstream start codon |
+| `pred_ref_fc`, `pred_ref_shift1`, `pred_ref_shift2` | predicted MRL of the reference sequence (original frame, shift 1, shift 2) |
+| `pred_variant_fc`, `pred_variant_shift1`, `pred_variant_shift2` | predicted MRL of the variant sequence (original frame, shift 1, shift 2) |
+| `gene_id`, `gene_name` | Ensembl gene ID and gene name |
+| `z_score_fc`, `z_score_shift1`, `z_score_shift2` | z-score of the corresponding fold change |
+| `p_value_fc`, `p_value_shift1`, `p_value_shift2` | two-sided p-value of the z-score (standard normal distribution) |
+| `p_value_adj_fc`, `p_value_adj_shift1`, `p_value_adj_shift2` | p-value adjusted for multiple testing (Benjamini-Hochberg FDR) |
+
+> **Note:** z-scores and p-values are computed **within each sample**, relative to all 5'UTR predictions of that sample. They highlight variants with an unusually strong effect compared to the other variants of the same sample and should not be interpreted as absolute significance. If a sample has only one prediction, its z-scores are set to 0.
+
+The merged table (see [Merging results](#3-merging-results)) contains the same columns plus `sampleID` as the first column.
 
 ## Example: ICGC T-cell and NK-cell lymphoma
 
