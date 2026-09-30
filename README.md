@@ -175,6 +175,15 @@ gzip -dc donor.all_projects.phenotype.gz | cut -f23 | sed '1d; s/ /_/g' | sort |
 ```bash
 gzip -dc donor.all_projects.phenotype.gz | awk -F'\t' '$23 ~ /T-cell and NK-cell lymphoma/ {print $1}' > tcell_donors.txt
 ```
+**Exclude donors already analysed in PCAWG.** Most PCAWG donors are also part of ICGC (2,788 of 2,834) and their results are already available, so they are removed before running the model. The list of PCAWG donors comes from the [UCSC Xena PCAWG hub](https://xenabrowser.net/datapages/?cohort=PCAWG%20(donor%20centric)) (*phenotype → project code*):
+
+```bash
+curl -L -o pcawg_project_code_donor.tsv "https://pcawg-hub.s3.us-east-1.amazonaws.com/download/project_code_donor"
+cut -f1 pcawg_project_code_donor.tsv | sed '1d' | sort -u > pcawg_donors.txt
+grep -vFxf pcawg_donors.txt tcell_donors.txt > tmp.txt && mv tmp.txt tcell_donors.txt
+```
+
+None of the 50 T-cell and NK-cell lymphoma donors are part of PCAWG, so all of them were kept.
 
 **3. Convert the mutations to VCF.** The ICGC table lists each variant once per affected gene, so duplicates are removed. The `chr` prefix is added to match the BED file:
 
