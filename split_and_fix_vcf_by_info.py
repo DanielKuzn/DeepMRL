@@ -42,7 +42,7 @@ def split_and_fix(input_vcf, fasta_file, output_dir):
             if ref == '-' or alt == '-':
                 pad_pos = pos - 1
                 # pyfaidx uses 0-based indexing
-                pad_base = str(fasta[chrom][pad_pos - 1]).upper()
+                pad_base = str(fasta[chrom if chrom in fasta else chrom.replace("chr", "", 1)][pad_pos - 1]).upper()
                 
                 parts[1] = str(pad_pos) 
                 
